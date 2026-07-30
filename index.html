@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🎨 El Rincón de Brisa</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff8fab">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Brisa Pinta">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  body {
+    background: linear-gradient(135deg, #fff9f0 0%, #fff0f9 100%);
+    font-family: 'Comic Sans MS', 'Chalkboard SE', cursive;
+    min-height: 100vh;
+    overflow-x: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* HEADER */
+  header {
+    background: linear-gradient(90deg,#ff8fab,#ffb347,#ffd700,#90ee90,#87ceeb,#dda0dd);
+    background-size: 400% 100%;
+    animation: rainbow 6s linear infinite;
+    padding: 12px 16px;
+    text-align: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  }
+  @keyframes rainbow { 0%{background-position:0%} 100%{background-position:400%} }
+  header h1 { font-size: clamp(1.3rem,5vw,2.4rem); color:white; text-shadow:3px 3px 0 rgba(0,0,0,0.15); }
+  header p  { font-size: clamp(0.8rem,2.5vw,1.05rem); color:rgba(255,255,255,0.95); margin-top:3px; }
+
+  /* SCENE SELECTOR */
+  #scene-selector {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 10px 10px 6px;
+  }
+  .scene-btn {
+    background: white;
+    border: 3px solid #e0e0e0;
+    border-radius: 20px;
+    padding: 8px 14px;
+    font-family: inherit;
+    font-size: clamp(0.78rem,2.2vw,1rem);
+    cursor: pointer;
+    transition: all 0.18s;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.09);
+    touch-action: manipulation;
+    min-height: 42px;
+  }
+  .scene-btn:active { transform: scale(1.06); }
+  .scene-btn.active {
+    border-color: #ff8fab;
+    background: #fff0f5;
+    box-shadow: 0 3px 12px rgba(255,100,150,0.28);
+  }
+
+  /* MAIN LAYOUT */
+  #main {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+    padding: 8px 10px 20px;
+  }
+
+  /* CANVAS WRAP */
+  #canvas-wrap {
+    background: white;
+    border-radius: 22px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.11);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    flex: 1 1 300px;
+    max-width: 490px;
+  }
+  #canvas-wrap h2 { font-size: 1.25rem; color: #666; }
+
+  /* TOOLBAR */
+  #toolbar { display:flex; gap:7px; flex-wrap:wrap; justify-content:center; }
+  .tool-btn {
+    background: white;
+    border: 3px solid #ddd;
+    border-radius: 14px;
+    padding: 9px 16px;
+    font-family: inherit;
+    font-size: clamp(0.85rem,2.3vw,1rem);
+    cursor: pointer;
+    transition: all 0.18s;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.07);
+    touch-action: manipulation;
+    min-height: 44px;
+  }
+  .tool-btn:active { transform: scale(1.08); }
+  .tool-btn.active { background: #fff0f5; border-color: #ff8fab; }
+
+  /* SVG + CANVAS stacked */
+  #canvas-container {
+    position: relative;
+    width: 100%;
+    max-width: 460px;
+    aspect-ratio: 1;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 3px dashed #ffd0e8;
+    background: white;
+  }
+  svg#drawing {
+    width: 100%; height: 100%;
+    display: block;
+  }
+  svg#drawing .colorable {
+    cursor: pointer;
+    stroke: #333;
+    stroke-width: 2.5;
+    transition: filter 0.12s;
+  }
+  svg#drawing .colorable:active { filter: brightness(0.9); }
+  #draw-canvas {
+    position: absolute;
+    top:0; left:0;
+    width:100%; height:100%;
+    pointer-events: none;
+    touch-action: none;
+  }
+  #draw-canvas.active { pointer-events: all; cursor: crosshair; }
+
+  /* PALETTE PANEL */
+  #palette-panel {
+    background: white;
+    border-radius: 22px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.11);
+    padding: 14px;
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 11px;
+    min-width: 195px;
+  }
+  #palette-panel h3 { font-size: 1.1rem; color: #888; }
+
+  #color-preview { display:flex; flex-direction:column; align-items:center; gap:5px; }
+  #preview-circle {
+    width: 62px; height: 62px;
+    border-radius: 50%;
+    border: 4px solid #eee;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.13);
+    transition: background 0.2s;
+  }
+  #preview-label { font-size: 0.88rem; color: #aaa; }
+
+  #palette {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 9px;
+  }
+  .color-swatch {
+    width: 50px; height: 50px;
+    border-radius: 50%;
+    border: 4px solid transparent;
+    cursor: pointer;
+    transition: all 0.16s;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.17);
+    touch-action: manipulation;
+  }
+  .color-swatch:active { transform: scale(1.22); }
+  .color-swatch.selected {
+    border-color: #222;
+    transform: scale(1.24);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.28);
+  }
+
+  #action-btns {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+  }
+
+  #confetti-btn {
+    background: linear-gradient(135deg,#ff8fab,#ffb347);
+    color: white; border: none;
+    border-radius: 50px;
+    padding: 12px 10px;
+    font-family: inherit; font-size: 0.93rem;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(255,100,100,0.33);
+    transition: transform 0.18s;
+    flex: 1; touch-action: manipulation; min-height: 46px;
+  }
+  #confetti-btn:active { transform: scale(1.05); }
+
+  #reset-btn {
+    background: #f0f0f0; color: #666; border: none;
+    border-radius: 50px;
+    padding: 10px 10px;
+    font-family: inherit; font-size: 0.93rem;
+    cursor: pointer;
+    transition: all 0.18s;
+    flex: 1; touch-action: manipulation; min-height: 44px;
+  }
+  #reset-btn:active { background: #ffe0e0; color: #c00; }
+
+  /* STAR BURST */
+  .star-burst {
+    position: fixed; pointer-events: none;
+    font-size: 2rem;
+    animation: burst 0.9s ease-out forwards;
+    z-index: 9999;
+  }
+  @keyframes burst {
+    0%   { transform:scale(0.5) rotate(0deg); opacity:1; }
+    100% { transform:scale(2.5) rotate(360deg) translateY(-60px); opacity:0; }
+  }
+
+  /* MOBILE */
+  @media (max-width: 560px) {
+    #main { flex-direction: column; align-items: center; }
+    #palette-panel { width: 100%; max-width: 490px; }
+    #palette { grid-template-columns: repeat(8, 1fr); }
+    .color-swatch { width: 36px; height: 36px; }
+    #color-preview { display: none; }
+    #palette-panel h3 { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎨 El Rincón de Brisa 🌸</h1>
+  <p>¡Elegí un color y tocá para pintar!</p>
+</header>
+
+<div id="scene-selector">
+  <button class="scene-btn active" data-scene="mariposa">🦋 Mariposa</button>
+  <button class="scene-btn" data-scene="conejo">🐰 Conejito</button>
+  <button class="scene-btn" data-scene="flor">🌸 Flores</button>
+  <button class="scene-btn" data-scene="arcoiris">🌈 Arcoíris</button>
+  <button class="scene-btn" data-scene="castillo">🏰 Castillo</button>
+  <button class="scene-btn" data-scene="argentina">🇦🇷 Bandera</button>
+  <button class="scene-btn" data-scene="nombre">✏️ Mi Nombre</button>
+</div>
+
+<div id="main">
+  <div id="canvas-wrap">
+    <h2 id="scene-title">🦋 Mariposa</h2>
+    <div id="toolbar">
+      <button class="tool-btn active" id="btn-pincel">🪣 Pintar</button>
+      <button class="tool-btn" id="btn-draw">✏️ Dibujar</button>
+      <button class="tool-btn" id="btn-borrador">🩹 Borrar</button>
+    </div>
+    <div id="canvas-container">
+      <svg id="drawing" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg"></svg>
+      <canvas id="draw-canvas"></canvas>
+    </div>
+  </div>
+
+  <div id="palette-panel">
+    <h3>🎨 Colores</h3>
+    <div id="color-preview">
+      <div id="preview-circle"></div>
+      <div id="preview-label">Color elegido</div>
+    </div>
+    <div id="palette"></div>
+    <div id="action-btns">
+      <button id="confetti-btn">🎉 ¡Terminé!</button>
+      <button id="reset-btn">🔄 Borrar todo</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── COLORS ──────────────────────────────────────────────
+const COLORS = [
+  { hex:'#FF4444', name:'Rojo' },
+  { hex:'#FF8C00', name:'Naranja' },
+  { hex:'#FFD700', name:'Amarillo' },
+  { hex:'#32CD32', name:'Verde' },
+  { hex:'#00BFFF', name:'Celeste' },
+  { hex:'#6A0DAD', name:'Violeta' },
+  { hex:'#FF69B4', name:'Rosa' },
+  { hex:'#FF1493', name:'Rosa fuerte' },
+  { hex:'#8B4513', name:'Marrón' },
+  { hex:'#FF7F7F', name:'Salmón' },
+  { hex:'#ADFF2F', name:'Verde limón' },
+  { hex:'#00CED1', name:'Turquesa' },
+  { hex:'#FFA0BE', name:'Rosa bebé' },
+  { hex:'#B0E0E6', name:'Azul cielo' },
+  { hex:'#DDA0DD', name:'Lila' },
+  { hex:'#FFFFFF', name:'Blanco' },
+];
+
+// ─── SCENES ──────────────────────────────────────────────
+const SCENES = {
+  mariposa: {
+    title: '🦋 Mariposa',
+    elements: [
+      { id:'body',  d:'M195 140 Q200 200 200 260 Q200 200 205 140 Q200 130 195 140Z', fill:'#DDA0DD' },
+      { id:'ant1',  d:'M200 140 Q180 100 165 80', fill:'none', stroke:'#555', sw:3 },
+      { id:'ant2',  d:'M200 140 Q220 100 235 80', fill:'none', stroke:'#555', sw:3 },
+      { id:'dot1',  d:'M165 80 m-6 0 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0', fill:'#FF8fab' },
+      { id:'dot2',  d:'M235 80 m-6 0 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0', fill:'#FF8fab' },
+      { id:'wl1',   d:'M198 160 Q140 120 90 130 Q60 150 70 200 Q80 240 130 230 Q170 220 198 200Z', fill:'#FFB347' },
+      { id:'wl2',   d:'M198 215 Q150 220 110 240 Q80 260 90 300 Q100 330 140 320 Q175 310 198 260Z', fill:'#FF8fab' },
+      { id:'wr1',   d:'M202 160 Q260 120 310 130 Q340 150 330 200 Q320 240 270 230 Q230 220 202 200Z', fill:'#FFB347' },
+      { id:'wr2',   d:'M202 215 Q250 220 290 240 Q320 260 310 300 Q300 330 260 320 Q225 310 202 260Z', fill:'#FF8fab' },
+      { id:'sp1',   d:'M130 170 m-18 0 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0', fill:'#FFD700' },
+      { id:'sp2',   d:'M270 170 m-18 0 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0', fill:'#FFD700' },
+      { id:'sp3',   d:'M120 280 m-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0', fill:'#FF4444' },
+      { id:'sp4',   d:'M280 280 m-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0', fill:'#FF4444' },
+      { id:'eye1',  d:'M194 148 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0', fill:'#222', nocolor:true },
+      { id:'eye2',  d:'M206 148 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0', fill:'#222', nocolor:true },
+      { id:'sun',   d:'M350 50 m-22 0 a22 22 0 1 0 44 0 a22 22 0 1 0 -44 0', fill:'#FFD700' },
+      { id:'ray1',  d:'M350 20 L350 10', fill:'none', stroke:'#aaa', sw:3 },
+      { id:'ray2',  d:'M376 26 L383 19', fill:'none', stroke:'#aaa', sw:3 },
+      { id:'ray3',  d:'M380 50 L390 50', fill:'none', stroke:'#aaa', sw:3 },
+      { id:'ray4',  d:'M376 74 L383 81', fill:'none', stroke:'#aaa', sw:3 },
+      { id:'ray5',  d:'M350 78 L350 90', fill:'none', stroke:'#aaa', sw:3 },
+      { id:'ray6',  d:'M324 74 L317 81', fill:'none', stroke:'#aaa', sw:3 },
+      { id:'ray7',  d:'M320 50 L310 50', fill:'none', stroke:'#aaa', sw:3 },
+      { id:'ray8',  d:'M324 26 L317 19', fill:'none', stroke:'#aaa', sw:3 },
+      { id:'fl1',   d:'M60 350 m-12 0 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0', fill:'#FF69B4' },
+      { id:'fl1c',  d:'M60 350 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0', fill:'#FFD700' },
+      { id:'fl2',   d:'M100 360 m-12 0 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0', fill:'#FF4444' },
+      { id:'fl2c',  d:'M100 360 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0', fill:'#FFD700' },
+      { id:'grass', d:'M0 380 Q100 360 200 375 Q300 360 400 380 L400 400 L0 400Z', fill:'#90EE90' },
+    ]
+  },
+
+  conejo: {
+    title: '🐰 Conejito',
+    elements: [
+      { id:'earl_out', d:'M172 148 Q162 105 165 62 Q168 28 180 32 Q193 36 190 75 Q188 115 185 148Z', fill:'#FFCCCC' },
+      { id:'earl_in',  d:'M175 146 Q167 108 170 68 Q172 42 178 46 Q184 50 182 84 Q180 116 178 146Z', fill:'#FF99AA' },
+      { id:'earr_out', d:'M228 148 Q238 105 235 62 Q232 28 220 32 Q207 36 210 75 Q212 115 215 148Z', fill:'#FFCCCC' },
+      { id:'earr_in',  d:'M225 146 Q233 108 230 68 Q228 42 222 46 Q216 50 218 84 Q220 116 222 146Z', fill:'#FF99AA' },
+      { id:'head',   d:'M148 172 Q145 128 200 120 Q255 128 252 172 Q255 218 200 222 Q145 218 148 172Z', fill:'#F5E6D8' },
+      { id:'body',   d:'M128 265 Q118 228 148 210 Q172 198 200 196 Q228 198 252 210 Q282 228 272 265 Q282 318 260 352 Q232 375 200 376 Q168 375 140 352 Q118 318 128 265Z', fill:'#F5E6D8' },
+      { id:'belly',  d:'M168 252 Q200 242 232 252 Q248 285 232 322 Q200 336 168 322 Q152 285 168 252Z', fill:'#FFEEDD' },
+      { id:'tail',   d:'M268 258 m-20 0 a20 20 0 1 0 40 0 a20 20 0 1 0 -40 0', fill:'white' },
+      { id:'pawfl',  d:'M138 318 Q122 338 126 362 Q132 378 150 374 Q166 370 162 350 Q156 330 138 318Z', fill:'#F5E6D8' },
+      { id:'pawfr',  d:'M262 318 Q278 338 274 362 Q268 378 250 374 Q234 370 238 350 Q244 330 262 318Z', fill:'#F5E6D8' },
+      { id:'toefl',  d:'M128 370 Q118 378 122 384 Q132 388 148 384 Q156 378 148 370Z', fill:'#FFEEDD' },
+      { id:'toefr',  d:'M272 370 Q282 378 278 384 Q268 388 252 384 Q244 378 252 370Z', fill:'#FFEEDD' },
+      { id:'eyel',   d:'M172 162 m-22 0 a22 20 0 1 0 44 0 a22 20 0 1 0 -44 0', fill:'#87CEEB' },
+      { id:'eyer',   d:'M228 162 m-22 0 a22 20 0 1 0 44 0 a22 20 0 1 0 -44 0', fill:'#87CEEB' },
+      { id:'pupill', d:'M172 162 m-10 0 a10 12 0 1 0 20 0 a10 12 0 1 0 -20 0', fill:'#222', nocolor:true },
+      { id:'pupilr', d:'M228 162 m-10 0 a10 12 0 1 0 20 0 a10 12 0 1 0 -20 0', fill:'#222', nocolor:true },
+      { id:'shinl',  d:'M165 155 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0', fill:'white', nocolor:true },
+      { id:'shinr',  d:'M221 155 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0', fill:'white', nocolor:true },
+      { id:'nose',   d:'M196 184 L204 184 L200 190Z', fill:'#FF99AA' },
+      { id:'mouth1', d:'M200 190 Q192 197 186 194', fill:'none', stroke:'#999', sw:2 },
+      { id:'mouth2', d:'M200 190 Q208 197 214 194', fill:'none', stroke:'#999', sw:2 },
+      { id:'wh1',    d:'M142 178 L188 182', fill:'none', stroke:'#ccc', sw:1.5 },
+      { id:'wh2',    d:'M142 187 L188 188', fill:'none', stroke:'#ccc', sw:1.5 },
+      { id:'wh3',    d:'M212 182 L258 178', fill:'none', stroke:'#ccc', sw:1.5 },
+      { id:'wh4',    d:'M212 188 L258 187', fill:'none', stroke:'#ccc', sw:1.5 },
+      { id:'carrot', d:'M328 295 Q342 272 358 284 Q370 300 354 330 Q342 352 326 342 Q314 326 328 295Z', fill:'#FF8C00' },
+      { id:'cleaf1', d:'M342 278 Q336 256 324 250 Q330 264 336 278Z', fill:'#32CD32' },
+      { id:'cleaf2', d:'M348 275 Q356 252 368 248 Q360 263 352 275Z', fill:'#32CD32' },
+      { id:'cline1', d:'M326 308 Q344 305 357 312', fill:'none', stroke:'#CC6600', sw:2 },
+      { id:'cline2', d:'M323 322 Q340 318 354 324', fill:'none', stroke:'#CC6600', sw:2 },
+      { id:'sun',    d:'M52 52 m-24 0 a24 24 0 1 0 48 0 a24 24 0 1 0 -48 0', fill:'#FFD700' },
+      { id:'sr1',    d:'M52 20 L52 8',    fill:'none', stroke:'#aaa', sw:3 },
+      { id:'sr2',    d:'M79 29 L88 20',   fill:'none', stroke:'#aaa', sw:3 },
+      { id:'sr3',    d:'M84 52 L96 52',   fill:'none', stroke:'#aaa', sw:3 },
+      { id:'sr4',    d:'M79 75 L88 84',   fill:'none', stroke:'#aaa', sw:3 },
+      { id:'sr5',    d:'M25 29 L16 20',   fill:'none', stroke:'#aaa', sw:3 },
+      { id:'sr6',    d:'M20 52 L8 52',    fill:'none', stroke:'#aaa', sw:3 },
+      { id:'sr7',    d:'M25 75 L16 84',   fill:'none', stroke:'#aaa', sw:3 },
+      { id:'fl1',    d:'M68 355 m-13 0 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0', fill:'#FF69B4' },
+      { id:'fl1c',   d:'M68 355 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0', fill:'#FFD700', nocolor:true },
+      { id:'fl2',    d:'M110 362 m-13 0 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0', fill:'#FF4444' },
+      { id:'fl2c',   d:'M110 362 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0', fill:'#FFD700', nocolor:true },
+      { id:'grass',  d:'M0 378 Q100 362 200 372 Q300 360 400 378 L400 400 L0 400Z', fill:'#90EE90' },
+    ]
+  },
+
+  flor: {
+    title: '🌸 Flores',
+    elements: [
+      // Big center flower — 6 large petals + big center
+      { id:'fc1',    d:'M200 182 m-32 0 a32 32 0 1 0 64 0 a32 32 0 1 0 -64 0', fill:'#FFD700' },
+      { id:'p1',     d:'M200 142 m-26 0 a26 46 0 1 0 52 0 a26 46 0 1 0 -52 0', fill:'#FF69B4' },
+      { id:'p2',     d:'M200 142 m-26 0 a26 46 0 1 0 52 0 a26 46 0 1 0 -52 0', fill:'#FF4444',  transform:'rotate(60 200 182)' },
+      { id:'p3',     d:'M200 142 m-26 0 a26 46 0 1 0 52 0 a26 46 0 1 0 -52 0', fill:'#FFB347',  transform:'rotate(120 200 182)' },
+      { id:'p4',     d:'M200 142 m-26 0 a26 46 0 1 0 52 0 a26 46 0 1 0 -52 0', fill:'#DDA0DD',  transform:'rotate(180 200 182)' },
+      { id:'p5',     d:'M200 142 m-26 0 a26 46 0 1 0 52 0 a26 46 0 1 0 -52 0', fill:'#FF8fab',  transform:'rotate(240 200 182)' },
+      { id:'p6',     d:'M200 142 m-26 0 a26 46 0 1 0 52 0 a26 46 0 1 0 -52 0', fill:'#00BFFF',  transform:'rotate(300 200 182)' },
+      { id:'stem1',  d:'M200 214 Q195 270 200 340', fill:'none', stroke:'#228B22', sw:6 },
+      { id:'leaf1l', d:'M200 265 Q155 242 145 272 Q160 295 200 278Z', fill:'#32CD32' },
+      { id:'leaf1r', d:'M200 265 Q245 242 255 272 Q240 295 200 278Z', fill:'#32CD32' },
+      // Left flower — bigger petals
+      { id:'fc2',    d:'M90 232 m-22 0 a22 22 0 1 0 44 0 a22 22 0 1 0 -44 0', fill:'#FFD700' },
+      { id:'lp1',    d:'M90 208 m-18 0 a18 30 0 1 0 36 0 a18 30 0 1 0 -36 0', fill:'#FF4444' },
+      { id:'lp2',    d:'M90 208 m-18 0 a18 30 0 1 0 36 0 a18 30 0 1 0 -36 0', fill:'#FF8fab', transform:'rotate(60 90 232)' },
+      { id:'lp3',    d:'M90 208 m-18 0 a18 30 0 1 0 36 0 a18 30 0 1 0 -36 0', fill:'#FFB347', transform:'rotate(120 90 232)' },
+      { id:'lp4',    d:'M90 208 m-18 0 a18 30 0 1 0 36 0 a18 30 0 1 0 -36 0', fill:'#FF69B4', transform:'rotate(180 90 232)' },
+      { id:'lp5',    d:'M90 208 m-18 0 a18 30 0 1 0 36 0 a18 30 0 1 0 -36 0', fill:'#DDA0DD', transform:'rotate(240 90 232)' },
+      { id:'lp6',    d:'M90 208 m-18 0 a18 30 0 1 0 36 0 a18 30 0 1 0 -36 0', fill:'#32CD32',  transform:'rotate(300 90 232)' },
+      { id:'stem2',  d:'M90 254 Q88 300 90 345', fill:'none', stroke:'#228B22', sw:5 },
+      { id:'leaf2',  d:'M90 300 Q55 282 50 310 Q65 328 90 315Z', fill:'#32CD32' },
+      // Right flower — bigger petals
+      { id:'fc3',    d:'M310 212 m-22 0 a22 22 0 1 0 44 0 a22 22 0 1 0 -44 0', fill:'#FFD700' },
+      { id:'rp1',    d:'M310 188 m-18 0 a18 30 0 1 0 36 0 a18 30 0 1 0 -36 0', fill:'#00BFFF' },
+      { id:'rp2',    d:'M310 188 m-18 0 a18 30 0 1 0 36 0 a18 30 0 1 0 -36 0', fill:'#87CEEB', transform:'rotate(60 310 212)' },
+      { id:'rp3',    d:'M310 188 m-18 0 a18 30 0 1 0 36 0 a18 30 0 1 0 -36 0', fill:'#6A0DAD', transform:'rotate(120 310 212)' },
+      { id:'rp4',    d:'M310 188 m-18 0 a18 30 0 1 0 36 0 a18 30 0 1 0 -36 0', fill:'#FF69B4', transform:'rotate(180 310 212)' },
+      { id:'rp5',    d:'M310 188 m-18 0 a18 30 0 1 0 36 0 a18 30 0 1 0 -36 0', fill:'#FFB347', transform:'rotate(240 310 212)' },
+      { id:'rp6',    d:'M310 188 m-18 0 a18 30 0 1 0 36 0 a18 30 0 1 0 -36 0', fill:'#FF4444', transform:'rotate(300 310 212)' },
+      { id:'stem3',  d:'M310 228 Q308 285 310 345', fill:'none', stroke:'#228B22', sw:5 },
+      { id:'leaf3',  d:'M310 285 Q345 265 350 295 Q335 315 310 300Z', fill:'#32CD32' },
+      { id:'bfw1',   d:'M50 80 Q30 60 20 80 Q30 100 50 80Z', fill:'#FF8fab' },
+      { id:'bfw2',   d:'M50 80 Q70 60 80 80 Q70 100 50 80Z', fill:'#FF8fab' },
+      { id:'bfb',    d:'M48 78 Q50 88 52 78', fill:'#555' },
+      { id:'bfw3',   d:'M340 70 Q320 50 310 70 Q320 90 340 70Z', fill:'#FFD700' },
+      { id:'bfw4',   d:'M340 70 Q360 50 370 70 Q360 90 340 70Z', fill:'#FFD700' },
+      { id:'bfb2',   d:'M338 68 Q340 78 342 68', fill:'#555' },
+      { id:'sun',    d:'M355 55 m-20 0 a20 20 0 1 0 40 0 a20 20 0 1 0 -40 0', fill:'#FFD700' },
+      { id:'grass',  d:'M0 350 Q100 335 200 345 Q300 332 400 350 L400 400 L0 400Z', fill:'#90EE90' },
+      { id:'ground', d:'M0 380 L400 380 L400 400 L0 400Z', fill:'#8B6914' },
+      { id:'lbb',    d:'M155 360 m-14 0 a14 10 0 1 0 28 0 a14 10 0 1 0 -28 0', fill:'#FF4444' },
+      { id:'lbh',    d:'M146 356 m-6 0 a6 5 0 1 0 12 0 a6 5 0 1 0 -12 0', fill:'#222' },
+      { id:'lbd1',   d:'M155 355 m-4 0 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0', fill:'#222' },
+      { id:'lbd2',   d:'M162 363 m-4 0 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0', fill:'#222' },
+      { id:'lbd3',   d:'M148 363 m-4 0 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0', fill:'#222' },
+    ]
+  },
+
+  arcoiris: {
+    title: '🌈 Arcoíris',
+    elements: [
+      // Rainbow as filled bands
+      { id:'arc1', d:'M5 300 A195 195 0 0 1 395 300 L365 300 A165 165 0 0 0 35 300 Z', fill:'#FF4444' },
+      { id:'arc2', d:'M35 300 A165 165 0 0 1 365 300 L335 300 A135 135 0 0 0 65 300 Z', fill:'#FF8C00' },
+      { id:'arc3', d:'M65 300 A135 135 0 0 1 335 300 L305 300 A105 105 0 0 0 95 300 Z', fill:'#FFD700' },
+      { id:'arc4', d:'M95 300 A105 105 0 0 1 305 300 L275 300 A75 75 0 0 0 125 300 Z', fill:'#32CD32' },
+      { id:'arc5', d:'M125 300 A75 75 0 0 1 275 300 L245 300 A45 45 0 0 0 155 300 Z', fill:'#00BFFF' },
+      { id:'arc6', d:'M155 300 A45 45 0 0 1 245 300 L218 300 A18 18 0 0 0 182 300 Z', fill:'#6A0DAD' },
+      // Cover bottom of arcs
+      { id:'cover',  d:'M0 302 L400 302 L400 400 L0 400Z', fill:'#fffaf8', nocolor:true },
+      // Clouds
+      { id:'cl1a',  d:'M50 150 m-30 0 a30 25 0 1 0 60 0 a30 25 0 1 0 -60 0', fill:'white' },
+      { id:'cl1b',  d:'M75 155 m-25 0 a25 22 0 1 0 50 0 a25 22 0 1 0 -50 0', fill:'white' },
+      { id:'cl1c',  d:'M95 160 m-22 0 a22 20 0 1 0 44 0 a22 20 0 1 0 -44 0', fill:'white' },
+      { id:'cl2a',  d:'M310 130 m-30 0 a30 25 0 1 0 60 0 a30 25 0 1 0 -60 0', fill:'white' },
+      { id:'cl2b',  d:'M338 138 m-25 0 a25 22 0 1 0 50 0 a25 22 0 1 0 -50 0', fill:'white' },
+      { id:'cl2c',  d:'M355 143 m-22 0 a22 20 0 1 0 44 0 a22 20 0 1 0 -44 0', fill:'white' },
+      { id:'sun',   d:'M200 70 m-32 0 a32 32 0 1 0 64 0 a32 32 0 1 0 -64 0', fill:'#FFD700' },
+      { id:'sr1',   d:'M200 30 L200 18', fill:'none', stroke:'#aaa', sw:4 },
+      { id:'sr2',   d:'M232 38 L240 30', fill:'none', stroke:'#aaa', sw:4 },
+      { id:'sr3',   d:'M240 70 L252 70', fill:'none', stroke:'#aaa', sw:4 },
+      { id:'sr4',   d:'M232 102 L240 110', fill:'none', stroke:'#aaa', sw:4 },
+      { id:'sr5',   d:'M168 38 L160 30', fill:'none', stroke:'#aaa', sw:4 },
+      { id:'sr6',   d:'M160 70 L148 70',  fill:'none', stroke:'#aaa', sw:4 },
+      { id:'sr7',   d:'M168 102 L160 110', fill:'none', stroke:'#aaa', sw:4 },
+      { id:'star1', d:'M340 50 L343 60 L353 60 L345 66 L348 76 L340 70 L332 76 L335 66 L327 60 L337 60Z', fill:'#FFD700' },
+      { id:'star2', d:'M60 50 L63 60 L73 60 L65 66 L68 76 L60 70 L52 76 L55 66 L47 60 L57 60Z', fill:'#FFD700' },
+      { id:'grass', d:'M0 310 Q100 295 200 305 Q300 292 400 310 L400 400 L0 400Z', fill:'#90EE90' },
+      { id:'gf1',   d:'M70 335 m-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0', fill:'#FF69B4' },
+      { id:'gf1c',  d:'M70 335 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0', fill:'#FFD700', nocolor:true },
+      { id:'gf2',   d:'M150 328 m-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0', fill:'#FF4444' },
+      { id:'gf2c',  d:'M150 328 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0', fill:'#FFD700', nocolor:true },
+      { id:'gf3',   d:'M255 330 m-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0', fill:'#DDA0DD' },
+      { id:'gf3c',  d:'M255 330 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0', fill:'#FFD700', nocolor:true },
+      { id:'gf4',   d:'M330 336 m-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0', fill:'#FFB347' },
+      { id:'gf4c',  d:'M330 336 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0', fill:'#FFD700', nocolor:true },
+    ]
+  },
+
+  castillo: {
+    title: '🏰 Castillo',
+    elements: [
+      { id:'sky',     d:'M0 0 L400 0 L400 310 L0 310Z', fill:'#87CEEB' },
+      { id:'sun',     d:'M340 60 m-28 0 a28 28 0 1 0 56 0 a28 28 0 1 0 -56 0', fill:'#FFD700' },
+      { id:'sr1',     d:'M340 26 L340 14', fill:'none', stroke:'#aaa', sw:3 },
+      { id:'sr2',     d:'M366 34 L374 26', fill:'none', stroke:'#aaa', sw:3 },
+      { id:'sr3',     d:'M374 60 L386 60', fill:'none', stroke:'#aaa', sw:3 },
+      { id:'sr4',     d:'M314 34 L306 26', fill:'none', stroke:'#aaa', sw:3 },
+      { id:'sr5',     d:'M306 60 L294 60', fill:'none', stroke:'#aaa', sw:3 },
+      { id:'cl1',     d:'M60 80 Q45 65 30 75 Q15 85 25 100 Q35 110 60 105 Q85 110 95 100 Q105 85 90 75 Q75 65 60 80Z', fill:'white' },
+      { id:'cl2',     d:'M180 50 Q165 35 150 45 Q135 55 145 70 Q155 80 180 75 Q205 80 215 70 Q225 55 210 45 Q195 35 180 50Z', fill:'white' },
+      { id:'wall',    d:'M80 190 L80 310 L320 310 L320 190Z', fill:'#D3D3D3' },
+      { id:'ctower',  d:'M155 100 L155 210 L245 210 L245 100Z', fill:'#BEBEBE' },
+      { id:'cb1',     d:'M155 85 L155 108 L175 108 L175 85Z', fill:'#BEBEBE' },
+      { id:'cb2',     d:'M183 85 L183 108 L203 108 L203 85Z', fill:'#BEBEBE' },
+      { id:'cb3',     d:'M211 85 L211 108 L231 108 L231 85Z', fill:'#BEBEBE' },
+      { id:'ltower',  d:'M60 140 L60 250 L120 250 L120 140Z', fill:'#C0C0C0' },
+      { id:'lb1',     d:'M60 125 L60 148 L76 148 L76 125Z',  fill:'#C0C0C0' },
+      { id:'lb2',     d:'M84 125 L84 148 L100 148 L100 125Z', fill:'#C0C0C0' },
+      { id:'lb3',     d:'M108 125 L108 148 L120 148 L120 125Z', fill:'#C0C0C0' },
+      { id:'rtower',  d:'M280 140 L280 250 L340 250 L340 140Z', fill:'#C0C0C0' },
+      { id:'rb1',     d:'M280 125 L280 148 L296 148 L296 125Z', fill:'#C0C0C0' },
+      { id:'rb2',     d:'M304 125 L304 148 L320 148 L320 125Z', fill:'#C0C0C0' },
+      { id:'rb3',     d:'M328 125 L328 148 L340 148 L340 125Z', fill:'#C0C0C0' },
+      { id:'croof',   d:'M145 100 L200 50 L255 100Z', fill:'#FF4444' },
+      { id:'lroof',   d:'M55 140 L90 95 L125 140Z',  fill:'#6A0DAD' },
+      { id:'rroof',   d:'M275 140 L310 95 L345 140Z', fill:'#6A0DAD' },
+      { id:'cflag',   d:'M200 50 L200 30 L225 38Z', fill:'#FFD700' },
+      { id:'lflag',   d:'M90 95 L90 75 L110 82Z',  fill:'#FFD700' },
+      { id:'rflag',   d:'M310 95 L310 75 L330 82Z', fill:'#FFD700' },
+      { id:'cwin1',   d:'M175 130 Q175 110 200 110 Q225 110 225 130 L225 160 L175 160Z', fill:'#87CEEB' },
+      { id:'cwin1f',  d:'M190 110 L190 160 M210 110 L210 160 M175 135 L225 135', fill:'none', stroke:'#888', sw:2 },
+      { id:'lwin',    d:'M72 165 L72 185 Q72 195 90 195 Q108 195 108 185 L108 165Z', fill:'#87CEEB' },
+      { id:'rwin',    d:'M292 165 L292 185 Q292 195 310 195 Q328 195 328 185 L328 165Z', fill:'#87CEEB' },
+      { id:'gate',    d:'M165 250 L165 310 Q165 320 200 320 Q235 320 235 310 L235 250 Q235 225 200 225 Q165 225 165 250Z', fill:'#5C3D2E' },
+      { id:'gateinner', d:'M175 260 L175 310 Q175 312 200 312 Q225 312 225 310 L225 260 Q225 244 200 244 Q175 244 175 260Z', fill:'#3D2110', nocolor:true },
+      { id:'ww1',     d:'M95 225 L95 250 Q95 260 107 260 Q119 260 119 250 L119 225Z', fill:'#87CEEB' },
+      { id:'ww2',     d:'M281 225 L281 250 Q281 260 293 260 Q305 260 305 250 L305 225Z', fill:'#87CEEB' },
+      { id:'grass',   d:'M0 310 Q100 295 200 305 Q300 295 400 310 L400 400 L0 400Z', fill:'#90EE90' },
+      { id:'path',    d:'M160 310 Q200 308 240 310 L250 400 L150 400Z', fill:'#D2B48C' },
+      { id:'fl1',     d:'M50 340 m-10 0 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0', fill:'#FF69B4' },
+      { id:'fl1c',    d:'M50 340 m-4 0 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0', fill:'#FFD700' },
+      { id:'fl2',     d:'M355 335 m-10 0 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0', fill:'#FF4444' },
+      { id:'fl2c',    d:'M355 335 m-4 0 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0', fill:'#FFD700' },
+    ]
+  },
+
+  argentina: {
+    title: '🇦🇷 Bandera',
+    elements: [
+      // Flagpole
+      { id:'pole',    d:'M38 55 L38 395', fill:'none', stroke:'#8B4513', sw:10, nocolor:true },
+      { id:'poleball',d:'M38 55 m-10 0 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0', fill:'#F6B40E' },
+      // Flag stripes
+      { id:'stripe_top', d:'M48 70 L385 70 L385 177 L48 177 Z', fill:'#74ACDF' },
+      { id:'stripe_mid', d:'M48 177 L385 177 L385 283 L48 283 Z', fill:'white' },
+      { id:'stripe_bot', d:'M48 283 L385 283 L385 360 L48 360 Z', fill:'#74ACDF' },
+      // Flag border (decorative)
+      { id:'flag_brd',   d:'M48 70 L385 70 L385 360 L48 360 Z', fill:'none', stroke:'#444', sw:2.5, nocolor:true },
+      // Sol de Mayo rays (8 triangles around the circle)
+      { id:'ray_u',  d:'M213 190 L220 155 L227 190 Z', fill:'#F6B40E' },
+      { id:'ray_ur', d:'M245 198 L272 171 L253 218 Z', fill:'#F6B40E' },
+      { id:'ray_r',  d:'M255 220 L290 228 L255 236 Z', fill:'#F6B40E' },
+      { id:'ray_dr', d:'M245 250 L272 277 L222 260 Z', fill:'#F6B40E' },
+      { id:'ray_d',  d:'M213 260 L220 295 L227 260 Z', fill:'#F6B40E' },
+      { id:'ray_dl', d:'M195 250 L168 277 L188 228 Z', fill:'#F6B40E' },
+      { id:'ray_l',  d:'M185 236 L150 228 L185 220 Z', fill:'#F6B40E' },
+      { id:'ray_ul', d:'M195 198 L168 171 L217 218 Z', fill:'#F6B40E' },
+      // Sol de Mayo circle
+      { id:'sol',    d:'M220 228 m-36 0 a36 36 0 1 0 72 0 a36 36 0 1 0 -72 0', fill:'#F6B40E' },
+      // Sol face (decorative)
+      { id:'sol_el', d:'M208 220 m-5 0 a5 4 0 1 0 10 0 a5 4 0 1 0 -10 0', fill:'#843511' },
+      { id:'sol_er', d:'M232 220 m-5 0 a5 4 0 1 0 10 0 a5 4 0 1 0 -10 0', fill:'#843511' },
+      { id:'sol_ns', d:'M220 227 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0', fill:'#843511' },
+      { id:'sol_brl',d:'M203 213 Q209 207 215 211', fill:'none', stroke:'#843511', sw:2.5, nocolor:true },
+      { id:'sol_brr',d:'M225 211 Q231 207 237 213', fill:'none', stroke:'#843511', sw:2.5, nocolor:true },
+      { id:'sol_mth',d:'M210 237 Q220 246 230 237', fill:'none', stroke:'#843511', sw:2.5, nocolor:true },
+      // Grass
+      { id:'grass',  d:'M0 360 Q100 348 200 355 Q300 346 400 360 L400 400 L0 400Z', fill:'#90EE90' },
+      // Small decorations
+      { id:'fl1',    d:'M350 380 m-10 0 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0', fill:'#FFD700' },
+      { id:'fl2',    d:'M55 380 m-10 0 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0', fill:'#74ACDF' },
+    ]
+  },
+
+  nombre: {
+    title: '✏️ Mi Nombre',
+    drawMode: true,   // auto-activates draw canvas
+    elements: [
+      // Background decorations
+      { id:'bg',      d:'M0 0 L400 0 L400 400 L0 400Z', fill:'#FFF8F0', nocolor:true },
+      // Stars
+      { id:'st1', d:'M32 32 L35 42 L45 42 L37 48 L40 58 L32 52 L24 58 L27 48 L19 42 L29 42Z', fill:'#FFD700' },
+      { id:'st2', d:'M368 32 L371 42 L381 42 L373 48 L376 58 L368 52 L360 58 L363 48 L355 42 L365 42Z', fill:'#FFD700' },
+      { id:'st3', d:'M200 15 L203 23 L211 23 L205 28 L207 36 L200 31 L193 36 L195 28 L189 23 L197 23Z', fill:'#FFD700' },
+      // Hearts
+      { id:'ht1', d:'M60 360 C60 354 53 346 45 346 C37 346 33 354 33 360 C33 372 60 385 60 385 C60 385 87 372 87 360 C87 354 83 346 75 346 C67 346 60 354 60 360Z', fill:'#FF69B4' },
+      { id:'ht2', d:'M340 360 C340 354 333 346 325 346 C317 346 313 354 313 360 C313 372 340 385 340 385 C340 385 367 372 367 360 C367 354 363 346 355 346 C347 346 340 354 340 360Z', fill:'#FF69B4' },
+      { id:'ht3', d:'M200 370 C200 366 195 360 189 360 C183 360 180 366 180 370 C180 378 200 387 200 387 C200 387 220 378 220 370 C220 366 217 360 211 360 C205 360 200 366 200 370Z', fill:'#FF4444' },
+      // Flowers decorative
+      { id:'fdl', d:'M28 200 m-12 0 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0', fill:'#FF8fab' },
+      { id:'fdr', d:'M372 200 m-12 0 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0', fill:'#FF8fab' },
+      // Dots/confetti decoration
+      { id:'dot1', d:'M80 50 m-8 0 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0', fill:'#00BFFF' },
+      { id:'dot2', d:'M320 50 m-8 0 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0', fill:'#32CD32' },
+      { id:'dot3', d:'M20 120 m-6 0 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0', fill:'#FFB347' },
+      { id:'dot4', d:'M380 120 m-6 0 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0', fill:'#DDA0DD' },
+    ],
+    // Letters rendered separately as SVG <text>
+    letters: [
+      { id:'letB', char:'B', x:52,  fill:'#FF4444' },
+      { id:'letR', char:'R', x:132, fill:'#FF8C00' },
+      { id:'letI', char:'I', x:200, fill:'#FFD700' },
+      { id:'letS', char:'S', x:268, fill:'#32CD32' },
+      { id:'letA', char:'A', x:348, fill:'#6A0DAD' },
+    ]
+  }
+};
+
+// ─── STATE ───────────────────────────────────────────────
+let currentColor   = COLORS[0].hex;
+let toolMode       = 'paint'; // 'paint' | 'draw' | 'erase'
+let currentScene   = 'mariposa';
+const colorHistory = {};
+
+// ─── PALETTE BUILD ───────────────────────────────────────
+const paletteEl    = document.getElementById('palette');
+const previewCircle= document.getElementById('preview-circle');
+const previewLabel = document.getElementById('preview-label');
+
+COLORS.forEach(c => {
+  const sw = document.createElement('div');
+  sw.className = 'color-swatch' + (c.hex === COLORS[0].hex ? ' selected' : '');
+  sw.style.background = c.hex;
+  sw.style.border = c.hex === '#FFFFFF' ? '4px solid #ccc' : '4px solid transparent';
+  sw.title = c.name;
+  sw.addEventListener('click', () => selectColor(c));
+  sw.addEventListener('touchstart', e => { e.preventDefault(); selectColor(c); }, {passive:false});
+  paletteEl.appendChild(sw);
+});
+
+function selectColor(c) {
+  document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+  paletteEl.querySelector(`[title="${c.name}"]`).classList.add('selected');
+  currentColor = c.hex;
+  previewCircle.style.background = c.hex;
+  previewLabel.textContent = c.name;
+  if (toolMode === 'erase') setTool('paint');
+}
+
+previewCircle.style.background = COLORS[0].hex;
+previewLabel.textContent = COLORS[0].name;
+
+// ─── TOOL BUTTONS ────────────────────────────────────────
+const btnPincel   = document.getElementById('btn-pincel');
+const btnDraw     = document.getElementById('btn-draw');
+const btnBorrador = document.getElementById('btn-borrador');
+const drawCanvas  = document.getElementById('draw-canvas');
+
+function setTool(mode) {
+  toolMode = mode;
+  btnPincel.classList.toggle('active',   mode === 'paint');
+  btnDraw.classList.toggle('active',     mode === 'draw');
+  btnBorrador.classList.toggle('active', mode === 'erase');
+  drawCanvas.classList.toggle('active',  mode === 'draw');
+  document.getElementById('drawing').style.pointerEvents = mode === 'draw' ? 'none' : '';
+}
+
+function addTool(btn, mode) {
+  btn.addEventListener('click', () => setTool(mode));
+  btn.addEventListener('touchstart', e => { e.preventDefault(); setTool(mode); }, {passive:false});
+}
+addTool(btnPincel,   'paint');
+addTool(btnDraw,     'draw');
+addTool(btnBorrador, 'erase');
+
+// ─── RENDER SCENE ────────────────────────────────────────
+const svgEl = document.getElementById('drawing');
+
+const DECORATIVE_PREFIX = ['ray','wh','sr','mouth','bfb','bline','cwin1f','gateinner','cline',
+  'sol_brl','sol_brr','sol_mth','sol_b','sol_mth','stem','ant'];
+
+function isDecorEl(el) {
+  if (el.fill === 'none' || el.nocolor) return true;
+  return DECORATIVE_PREFIX.some(p => el.id.startsWith(p));
+}
+
+function renderScene(name) {
+  svgEl.innerHTML = '';
+  const scene = SCENES[name];
+
+  scene.elements.forEach(el => {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', el.d);
+    if (el.transform) path.setAttribute('transform', el.transform);
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+
+    if (isDecorEl(el)) {
+      // Keep decorative lines/overlays as-is
+      path.setAttribute('fill', el.fill || 'none');
+      if (el.stroke || el.fill === 'none') {
+        path.setAttribute('stroke', el.stroke || '#555');
+        path.setAttribute('stroke-width', el.sw || 2);
+      }
+    } else {
+      // Colorable: always starts white (coloring-book style)
+      const saved = colorHistory[name + '_' + el.id];
+      path.setAttribute('fill', saved || 'white');
+      path.classList.add('colorable');
+      path.setAttribute('data-id', el.id);
+      const handler = e => { e.preventDefault(); onElementClick(e); };
+      path.addEventListener('click', handler);
+      path.addEventListener('touchstart', handler, {passive:false});
+    }
+    svgEl.appendChild(path);
+  });
+
+  // Render letters for nombre scene
+  if (scene.letters) {
+    scene.letters.forEach(lt => {
+      const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      txt.setAttribute('x', lt.x);
+      txt.setAttribute('y', 270);
+      txt.setAttribute('font-size', '145');
+      txt.setAttribute('font-family', 'Arial Black, Impact, "Comic Sans MS", sans-serif');
+      txt.setAttribute('font-weight', '900');
+      txt.setAttribute('text-anchor', 'middle');
+      txt.setAttribute('stroke', '#444');
+      txt.setAttribute('stroke-width', '3');
+      txt.setAttribute('paint-order', 'stroke');
+      txt.classList.add('colorable');
+      txt.setAttribute('data-id', lt.id);
+      const saved = colorHistory[name + '_' + lt.id];
+      txt.setAttribute('fill', saved || 'white');
+      txt.textContent = lt.char;
+      const handler = e => { e.preventDefault(); onElementClick(e); };
+      txt.addEventListener('click', handler);
+      txt.addEventListener('touchstart', handler, {passive:false});
+      svgEl.appendChild(txt);
+    });
+  }
+
+  // Auto-activate draw mode for nombre scene
+  if (scene.drawMode) {
+    setTool('draw');
+  } else if (toolMode === 'draw') {
+    setTool('paint'); // switch back when leaving nombre
+  }
+}
+
+function onElementClick(e) {
+  const el = e.currentTarget;
+  const id = el.getAttribute('data-id');
+  const pt = e.touches ? e.touches[0] : e;
+  if (toolMode === 'erase') {
+    el.setAttribute('fill', 'white');
+    delete colorHistory[currentScene + '_' + id];
+  } else {
+    el.setAttribute('fill', currentColor);
+    colorHistory[currentScene + '_' + id] = currentColor;
+  }
+  spawnStar(pt.clientX, pt.clientY);
+}
+
+// ─── SCENE BUTTONS ───────────────────────────────────────
+document.querySelectorAll('.scene-btn').forEach(btn => {
+  const handler = () => {
+    document.querySelectorAll('.scene-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentScene = btn.dataset.scene;
+    clearDrawCanvas();
+    renderScene(currentScene);
+    document.getElementById('scene-title').textContent = SCENES[currentScene].title;
+  };
+  btn.addEventListener('click', handler);
+  btn.addEventListener('touchstart', e => { e.preventDefault(); handler(); }, {passive:false});
+});
+
+// ─── RESET ───────────────────────────────────────────────
+const resetBtn = document.getElementById('reset-btn');
+function doReset() {
+  Object.keys(colorHistory).forEach(k => {
+    if (k.startsWith(currentScene + '_')) delete colorHistory[k];
+  });
+  clearDrawCanvas();
+  renderScene(currentScene);
+}
+resetBtn.addEventListener('click', doReset);
+resetBtn.addEventListener('touchstart', e => { e.preventDefault(); doReset(); }, {passive:false});
+
+// ─── CONFETTI ────────────────────────────────────────────
+const confettiBtn = document.getElementById('confetti-btn');
+function doConfetti() { launchConfetti(); playSound(); }
+confettiBtn.addEventListener('click', doConfetti);
+confettiBtn.addEventListener('touchstart', e => { e.preventDefault(); doConfetti(); }, {passive:false});
+
+function spawnStar(x, y) {
+  const emojis = ['⭐','✨','💫','🌟','🎨','❤️','💖'];
+  const el = document.createElement('div');
+  el.className = 'star-burst';
+  el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+  el.style.left = x + 'px';
+  el.style.top  = y + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1000);
+}
+
+function launchConfetti() {
+  const emojis = ['🎉','🎊','⭐','🌈','💖','🦋','🌸','🎨','✨','🐰','🇦🇷'];
+  for (let i = 0; i < 35; i++) {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.style.cssText = `position:fixed;font-size:${1.4+Math.random()*1.5}rem;
+        left:${Math.random()*100}vw;top:-40px;pointer-events:none;z-index:9999;
+        animation:fall ${1.5+Math.random()*2}s linear forwards`;
+      el.textContent = emojis[Math.floor(Math.random()*emojis.length)];
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }, i * 70);
+  }
+}
+
+function playSound() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [523,659,784,1046].forEach((freq, i) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.frequency.value = freq; osc.type = 'sine';
+      gain.gain.setValueAtTime(0.25, ctx.currentTime + i*0.15);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i*0.15 + 0.3);
+      osc.start(ctx.currentTime + i*0.15);
+      osc.stop(ctx.currentTime + i*0.15 + 0.3);
+    });
+  } catch(e) {}
+}
+
+const styleEl = document.createElement('style');
+styleEl.textContent = `@keyframes fall {
+  0%   { transform:translateY(0) rotate(0deg); opacity:1; }
+  100% { transform:translateY(110vh) rotate(720deg); opacity:0; }
+}`;
+document.head.appendChild(styleEl);
+
+// ─── DRAW CANVAS ─────────────────────────────────────────
+const ctx = drawCanvas.getContext('2d');
+let drawing = false;
+let lastX = 0, lastY = 0;
+
+function resizeCanvas() {
+  const rect = drawCanvas.getBoundingClientRect();
+  const dpr  = window.devicePixelRatio || 1;
+  // Save image before resize
+  const img = new Image();
+  img.src = drawCanvas.toDataURL();
+  drawCanvas.width  = rect.width  * dpr;
+  drawCanvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+  ctx.lineCap   = 'round';
+  ctx.lineJoin  = 'round';
+  img.onload = () => ctx.drawImage(img, 0, 0, rect.width, rect.height);
+}
+
+function getCanvasPos(e) {
+  const rect = drawCanvas.getBoundingClientRect();
+  const src  = e.touches ? e.touches[0] : e;
+  return {
+    x: src.clientX - rect.left,
+    y: src.clientY - rect.top
+  };
+}
+
+function startDraw(e) {
+  if (toolMode !== 'draw') return;
+  e.preventDefault();
+  drawing = true;
+  const pos = getCanvasPos(e);
+  lastX = pos.x; lastY = pos.y;
+  ctx.beginPath();
+  ctx.arc(lastX, lastY, getBrushSize()/2, 0, Math.PI*2);
+  ctx.fillStyle = currentColor;
+  ctx.fill();
+}
+
+function doDraw(e) {
+  if (!drawing || toolMode !== 'draw') return;
+  e.preventDefault();
+  const pos = getCanvasPos(e);
+  ctx.beginPath();
+  ctx.moveTo(lastX, lastY);
+  ctx.lineTo(pos.x, pos.y);
+  ctx.strokeStyle = currentColor;
+  ctx.lineWidth   = getBrushSize();
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  lastX = pos.x; lastY = pos.y;
+}
+
+function endDraw(e) { drawing = false; }
+
+function getBrushSize() { return 18; } // finger-friendly thick brush
+
+drawCanvas.addEventListener('mousedown',  startDraw);
+drawCanvas.addEventListener('mousemove',  doDraw);
+drawCanvas.addEventListener('mouseup',    endDraw);
+drawCanvas.addEventListener('touchstart', startDraw, {passive:false});
+drawCanvas.addEventListener('touchmove',  doDraw,    {passive:false});
+drawCanvas.addEventListener('touchend',   endDraw);
+
+function clearDrawCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  ctx.clearRect(0, 0, drawCanvas.width / dpr, drawCanvas.height / dpr);
+}
+
+window.addEventListener('resize', resizeCanvas);
+
+// ─── INIT ─────────────────────────────────────────────────
+resizeCanvas();
+renderScene(currentScene);
+
+// ─── SERVICE WORKER ──────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
